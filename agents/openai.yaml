@@ -1,4 +1,4 @@
 interface:
-  display_name: "PPT Doctor · 工科科研答辩"
-  short_description: "按课题组原型制作可编辑科研答辩、基金上会和讲座页面，逐页核验"
-  default_prompt: "请用 $ppt-doctor 参照我指定的模板和手改页组织研究问题与证据，制作可编辑演示并逐页检查。"
+  display_name: "PPT Doctor TJ · 工科科研答辩"
+  short_description: "用同济红蓝模板或已有稿件制作科研 PPT，排好图表和公式，逐页检查"
+  default_prompt: "请用 $ppt-doctor-tj 参照我指定的模板和手改页组织研究问题与证据，制作可编辑演示并逐页检查。"
