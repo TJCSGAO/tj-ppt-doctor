@@ -1,0 +1,6 @@
+lxml>=4.9
+Pillow>=10
+numpy>=1.23
+matplotlib>=3.10,<3.11
+openpyxl>=3.1
+pywin32>=306; sys_platform == "win32"
