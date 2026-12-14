@@ -41,72 +41,73 @@ def caption(s,txt,x,y,w,*,color=INK,size=14):
 def note_label(s,x,y,w=140):
     return s.label(LABEL,(x+w-99,y,96,20),12,'975020',align='ctr',name='数据属性')
 
-def pushout(s,cx,cy):
-    """Parametric section, x and y in drawing points relative to the steel web."""
-    from matplotlib.patches import Rectangle,Circle
-    from sci_figure import canvas,export
-    box=(cx-116,cy-77,232,144)
-    with canvas(*box[2:],s.deck.theme) as (fig,c):
-        a=fig.add_axes([0,0,1,1],xlim=(-116,116),ylim=(-66,78))
-        a.set_axis_off()
-        def plate(x,y,w,h,tone,edge='#55636A'):
-            a.add_patch(Rectangle((x,y),w,h,fc=tone,ec=edge,lw=.75))
-        plate(-18,-40,36,91,'#CCD6DC')
-        plate(-24,51,48,4,'#647882')
-        for side in (-1,1):
-            x=-75 if side<0 else 21
-            plate(x,-54,54,92,'#EDF1F4')
-            plate(x-4,-58,62,4,'#586B74')
-            for u in (x+8,x+42):
-                a.plot([u,u],[-47,32],lw=.86,c='#708690')
-                for v in (-42,-21,4,27):a.add_patch(Circle((u,v),1.35,color='#71858D'))
-            for j in range(9):
-                u=x+4+6.3*j
-                a.plot([u,u-4],[-58,-63],c='#56676D',lw=.7)
-            plate(-21 if side<0 else 14,-42,7,93,'#718690')
-            for y in (-27,17):
-                plate(-57 if side<0 else 21,y-2,36,4,c['area'],c['primary'])
-                plate(-60 if side<0 else 56,y-7,4,14,c['primary'],c['primary'])
-        arrow=dict(arrowstyle='-|>',color=c['primary'],lw=1.7)
-        a.annotate('',(0,54),(0,77),arrowprops=arrow)
-        a.text(8,60,'$P$',color=c['primary'],fontsize=14)
-        a.annotate('栓钉',(-58,19),(-109,44),arrowprops=dict(arrowstyle='-',lw=.9),fontsize=11)
-        a.annotate('',(87,0),(87,31),arrowprops=arrow)
-        a.text(93,14,'$s$',color=c['primary'],fontsize=14)
-        pic=export(fig,'smoke_example.pushout')
-    s.scientific(pic,box,'双侧推出试件剖面、剪力与相对滑移示意')
+def response_plot(s,rect,kind):
+    """Analytical teaching curves only. No geometry or experimental readings."""
+    from sci_figure import canvas,export,wash
+    import numpy as np
+    w,h=rect[2:]
+    with canvas(w,h,s.deck.theme) as (fig,p):
+        a=fig.add_axes([38/w,28/h,1-51/w,1-39/h])
+        a.tick_params(labelsize=10,length=2.4,pad=2)
+        a.grid(axis='y',color='#D3DCE1',ls=(0,(2,3)),lw=.65,zorder=.1)
+        def label(x,y,msg,col='primary'):
+            a.text(x,y,msg,ha='center',va='center',color=p[col],fontsize=11.3)
+        def point(x,y):
+            a.scatter([x],[y],s=37,color=p['accent'],edgecolor='white',lw=.9,zorder=5)
+        if kind=='peak':
+            # Smooth reference envelope with a unit maximum at unit slip.
+            x=np.linspace(0,3,301)
+            y=x*np.exp(1-x)
+            a.set(xlim=(0,3),ylim=(0,1.22),xticks=[0,1,2,3],yticks=[0,.5,1])
+            wash(a,x,y,p['tint'],'#FFFFFF')
+            a.plot(x,y,c=p['primary'])
+            a.vlines(1,0,1,color=p['accent'],ls='--',lw=.85)
+            point(1,1)
+            label(1.6,1.1,'峰值','accent')
+            xl,yl=r'$s/s_{\mathrm{p}}$',r'$Q/Q_{\mathrm{p}}$'
+            desc='单调加载下的归一化剪力峰值'
+        elif kind=='slip':
+            # Under this assumed in-phase motion, us - uc has amplitude 3 mm.
+            x=np.linspace(0,1,401)
+            u=np.sin(2*np.pi*x)
+            a.set(xlim=(0,1),ylim=(-5.2,5.2),xticks=[0,.5,1],yticks=[-4,0,4])
+            a.fill_between(x,4*u,u,fc=p['tint'])
+            a.plot(x,4*u,c=p['primary'])
+            a.plot(x,u,c=p['accent'],ls='--',lw=1.45)
+            a.vlines(.25,1,4,color='#536875',lw=1.1)
+            a.scatter([.25,.25],[1,4],s=18,color=[p['accent'],p['primary']],edgecolor='white',lw=.6,zorder=5)
+            label(.30,2.4,'$s$')
+            for text,xy,at,col in [('钢侧',(.67,4*np.sin(1.34*np.pi)),(.34,-2.5),'primary'),
+                                  ('混凝土侧',(.73,np.sin(1.46*np.pi)),(.76,2.1),'accent')]:
+                a.annotate(text,xy,at,ha='center',va='center',color=p[col],fontsize=11.3,
+                           arrowprops=dict(arrowstyle='-',color=p[col],lw=.7))
+            xl,yl='$t/T$',r'$u\;(\mathrm{mm})$'
+            desc='钢侧与混凝土侧位移之差为界面滑移'
+        elif kind=='tangent':
+            # Evaluate the same polynomial branch and its analytic derivative as in cycle().
+            x,y=cycle(.38,n=600)
+            a.set(xlim=(0,3.1),ylim=(-45,84),xticks=[0,1,2,3],yticks=[-36,0,36,72])
+            a.axhline(0,c='#8595A1',lw=.8)
+            a.plot(x[:301],y[:301],color=p['primary'])
+            x0,y0=x[80],y[80]
+            slope=24*(.38+.62*3.6*((1+x0/3)/2)**2.6)
+            u=np.array([1.04,3.04])
+            a.plot(u,y0+slope*(u-x0),color=p['accent'],ls='--',lw=1.45)
+            point(x0,y0)
+            a.annotate('当前卸载点',(x0,y0),(1.43,55),ha='center',va='center',color=p['primary'],
+                       fontsize=11.3,arrowprops=dict(arrowstyle='-',color='#6B737A',lw=.8,shrinkB=5))
+            a.annotate(r'切线斜率 $k_{\mathrm{t},e}$',(1.2,y0+slope*(1.2-x0)),(2.15,-18),
+                       ha='center',va='center',color=p['accent'],fontsize=11.3,
+                       arrowprops=dict(arrowstyle='-',color=p['accent'],lw=.7))
+            xl,yl=r'$s\;(\mathrm{mm})$',r'$Q\;(\mathrm{kN})$'
+            desc='正向卸载分支的当前点及切线刚度'
+        else:
+            raise ValueError(kind)
+        a.set_xlabel(xl,fontsize=12,labelpad=0)
+        a.set_ylabel(yl,fontsize=12,labelpad=1)
+        art=export(fig,'smoke_example.response_plot '+kind)
+    s.scientific(art,rect,'机理示意，'+desc)
 
-def beam(s,cx,cy,detail=False):
-    from matplotlib.patches import Polygon,Ellipse
-    from sci_figure import canvas,export
-    w=392 if detail else 244
-    rect=(cx-w/2,cy-71,w,131)
-    with canvas(w,131,s.deck.theme) as (fig,p):
-        ax=fig.add_axes([0,0,1,1],xlim=(-w/2,w/2),ylim=(-67,69))
-        ax.set_axis_off()
-        def prism(x,y,width,depth,thk,tone):
-            def pt(u,v,z):return x+width*u+depth*v,y+depth*v*.46-thk*z
-            for corners,col in zip([[(0,0,0),(1,0,0),(1,1,0),(0,1,0)],
-                                    [(1,0,0),(1,1,0),(1,1,1),(1,0,1)],
-                                    [(0,0,0),(1,0,0),(1,0,1),(0,0,1)]],tone):
-                ax.add_patch(Polygon([pt(*q0) for q0 in corners],fc=col,ec='#536875',lw=.65))
-        steel=['#C6D7E1','#546D7C','#8CA4B3']
-        prism(-101,-51,166,36,7,steel)
-        prism(-86,-8,166,6,36,steel)
-        prism(-101,-1,166,36,7,steel)
-        for row in (1,0):
-            for j in range(6):
-                u=-90+21*row+j*28;v=4+10*row
-                ax.plot([u,u],[v,v+23],lw=3,color=p['primary'],zorder=1)
-                ax.add_patch(Ellipse((u,v+23),10,4.8,fc=p['area'],ec=p['primary'],lw=.7))
-        prism(-109,43,181,50,15,['#EBEFF0','#A1AFB5','#D2DEE2'])
-        if detail:
-            for title,point,xy,co in [('混凝土板',(-108,35),(-151,52),p['primary']),
-                  ('栓钉',(-90,15),(-149,3),p['accent']),('钢梁',(86,-32),(142,-18),p['primary'])]:
-                ax.annotate(title,point,xy,ha='center',va='center',fontsize=12.8,color=co,
-                            arrowprops=dict(arrowstyle='->',color=co,lw=1))
-        pic=export(fig,'smoke_example.beam detail='+str(detail))
-    s.scientific(pic,rect,'钢梁、混凝土板及栓钉布置示意')
 
 def loop_figure(s,rect,explain=False):
     from sci_figure import canvas,export
@@ -166,15 +167,14 @@ def status(s,blue):
     cells=partition((m+15,top,930-2*m,420-top),[.95,1.28,1] if blue else [.94,1.18,1],14)
     for j,((x,yy,w,h),head,cap,tail,c) in enumerate(zip(cells,
         ['静力推出试验','循环加载试验','组合结构分析'],
-        ['推出试件与受力示意 [1]','不同滑移幅下的滞回环示意 [2]','梁板界面与栓钉布置示意 [3]'],
-        ['从峰值读取抗剪承载力','从卸载支和环面积读取循环特征','从界面滑移计算剪力传递'],
+        ['归一化荷载–滑移曲线示意','不同滑移幅下的滞回环示意','梁板相对滑移示意'],
+        ['按峰值剪力与对应滑移归一化','从卸载支和环面积读取循环特征','两侧纵向位移之差为界面滑移'],
         [BLU,TEAL,'72529D'] if blue else [s.colors['brand']]*3)):
         s.panel((x,yy,w,h),edge='A6B9CE',fill='FBFCFE',dash=True,radius=0,name=head)
         s.heading(head,(x+12,yy+6,w-24,24),color=c,size=15.5,ink=INK if blue else '372B2A')
-        mid=x+w/2
-        if j==0:pushout(s,mid,yy+109)
-        elif j==1:loop_figure(s,(x+15,yy+31,w-30,h-89))
-        else:beam(s,mid-6,yy+103)
+        rect=(x+8,yy+31,w-16,h-89)
+        if j==1:loop_figure(s,rect)
+        else:response_plot(s,rect,'peak' if j==0 else 'slip')
         caption(s,cap,x+1,420-53,w-2,size=13.2,color=INK if blue else '302A28')
         s.label(tail,(x+3,420-29,w-6,22),13.2,GRAY if blue else '534E4D',align='ctr',name='方法注解')
     s.label('仅凭**峰值和骨架线**，难以判定循环卸载后的残余滑移与单圈耗能。',
@@ -190,7 +190,7 @@ def roadmap(s,blue):
         s.line((x,105),(x+32,105),arrow=True,ink=c,width=1.45,dash=dash)
         s.label(label,(x+38,92,90,24),14,c,name='线型图例')
     if blue:
-        # Down each column. Main paths inside every task go left to right.
+        # Read down each column. Main paths inside every task go left to right.
         g.lane('任务一    试件信息与历程分组',(29,135,409,164),'amber')
         g.lane('任务二    本构参数识别',(29,335,409,173),'jade')
         g.lane('任务三    留出试件的响应计算',(487,135,443,164),'iris')
@@ -270,9 +270,9 @@ def theory(s,blue):
     s.heading('从单圈响应到界面单元',(b+5,89,418,29),size=18)
     s.line((479,96),(479,463),ink='B6C6D8',width=1,dash=True)
     loop_figure(s,(a+17,123,w-31,177),True)
-    caption(s,'图 1　剪力–滑移滞回环及特征点',a,299,w)
-    beam(s,a+w/2-7,393,True)
-    caption(s,'图 2　钢梁与混凝土板的相对滑移',a,453,w)
+    caption(s,'图 1　剪力–滑移滞回环及特征点（示意）',a,299,w)
+    response_plot(s,(a+17,326,w-31,126),'tangent')
+    caption(s,'图 2　卸载分支与当前点的切线（示意）',a,453,w)
     for j,(formula,y,h,sub,c) in enumerate(zip(examples(),[156,267,384],[78,80,69],
             ['两反转点的连线斜率表示循环割线刚度','沿闭合路径积分得到单圈耗能','当前分支的切线刚度用于更新界面内力'],
             [s.colors['brand']]*3)):
@@ -383,9 +383,9 @@ def build(theme,out):
     titles=(['1. 研究现状与科学问题','2.1 研究方案与技术路线','2.2 循环滑移与界面传力','3. 循环响应对比','4. 研究结论'] if blue
             else ['1  研究现状与科学问题','2  总体技术路线','3  循环滑移与界面传力','4  循环响应对比','5  研究结论'])
     notes=[
-        '左图为双侧推出试件，中图为循环路径，右图为组合梁界面。三图均为 Matplotlib 机理示意，未使用论文测值。文献分别支持推出试验、循环响应及组合结构建模。具体问题是当峰值已给定，如何区分卸载后剩下多少滑移。'+'\n'+'\n'.join(LINKS),
+        '三图均为机理示意，未使用论文测值。左图令 x 为滑移与峰值对应滑移之比，以 x exp(1−x) 演示归一化剪力。中图比较不同滑移幅下的滞回环。右图设钢侧和混凝土侧按同一周期 T 同相正弦运动，振幅分别为 4 和 1 mm，两者之差的幅值为 3 mm。文献分别支持推出试验、循环响应及组合结构建模。具体问题是当峰值已给定，如何区分卸载后剩下多少滑移。'+'\n'+'\n'.join(LINKS),
         '这是拟采用的研究路线。标定试件用来确定模型参数，虚线只允许在标定组内返回。留出组提供共同的滑移输入，用实测剪力检验预测。后面的示意曲线只演示判读方法，未实施材料标定。',
-        '反转点为各圈正负位移端点，Q 为界面剪力，s 为相对滑移，j 为圈次。闭合路径 Γ 对应耗能，1 kN·mm 等于 1 J。钢侧与混凝土侧位移增量的差引起等大反向内力。式（3）表示界面局部增量关系，切线取当前本构分支。',
+        '反转点为各圈正负位移端点，Q 为界面剪力，s 为相对滑移，j 为圈次。闭合路径 Γ 对应耗能，1 kN·mm 等于 1 J。钢侧与混凝土侧位移增量的差引起等大反向内力。式（3）表示界面局部增量关系，图 2 取图 1 正向卸载分支在滑移 2.2 mm 处的解析切线。两图均为演示示意数据。',
         '演示示意数据。先找左右反转点，再看相同颜色的卸载支与零剪力线的交点。三条曲线采用相同幅值和峰值。残余滑移按卸载支线性插值，耗能按有向梯形积分绝对值计算。差值按未舍入量计算。未用真实试件或实桥数据。',
         '演示示意数据。第 1 至第 8 圈滑移幅均为 3 mm。参考、固定、更新三组卸载曲线的线性权重从 0.57 分别线性演化到 0.38、0.57、0.42。相对偏差以参考环为分母。图中差异为设定的教学算例，不能解释为模型验证或实桥退化速率。']
     for title,fn,note in zip(titles,[status,roadmap,theory,figures,conclusions],notes):

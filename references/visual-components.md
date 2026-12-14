@@ -8,7 +8,8 @@
 | 题签、小题、条目 | 边框上层放 `s.tab(text,rect,badge='1.1')`。`s.heading` 领题，`s.report_point('取**零力交点**',rect,mark='B13924')` 用真项目符号和悬挂缩进 |
 | 连续阶段 | `s.stage_nav(items,active,rect,weights=...)` 当前下标从 0 起。连续页沿用字序及宽度，只切换状态。`s.finding` 收跨图结论 |
 | 图与表 | `s.image(path,rect,alt)` 等比。`s.path` 仅用于版面及导览轮廓，`s.group_from(start,name)` 将起点之后的对象编组，起点取 `len(s.tree)`。`s.table` 接行数据、列宽、行高 |
-| 科研曲线与机理图 | [科研绘图](scientific-figures.md)用 Matplotlib 或 TikZ，按图位计算曲线并转曲。用 s.scientific(asset,rect,alt) 植入双轨。s.xy 仅兼容专门要求可编辑的 Office 数据图表 |
+| 工程实体 | 桥梁、车辆、试件、加载布置和有限元模型优先取高清无水印 OA 学术原图或公开工程图，等比插入并加原生中文引导。严禁用代码几何图元拼工程简笔画。缺图改用方法架构或科学对照图 |
+| 科学数据图 | [科研绘图](scientific-figures.md)中 `sci_figure.py` 只画统计柱线、热力图、多路径函数曲线、精度–耗时帕累托图、误差分布等。用 `s.scientific(asset,rect,alt)` 植入双轨。假设曲线显式标示意，真实前沿须有非支配样本依据。`s.xy` 仅供指定 Office 数据图表 |
 | 配色 | `Deck(theme, colors={'focus':'A63825'})` 局部覆盖。曲线用序列名维护颜色、线型与符号。分区色与曲线色分别管理。同级方块与编号统一用模板主色，辅色只点明关键对照。红版题头和结论带选暗红或暖灰 |
 
 **路线**　先定义真实的逻辑端点，再连线。位置按数据流安排，可用多个泳道、并行或串联。各模块内部主线从左向右。跨行用 `g.across_rows(src,dst,channel_y,left_gutter=...)`，在行间留白处折转，沿色头外侧进入下一模块。侧标题泳道可省略 `left_gutter` 从上方进节点。保持节点独立。

@@ -61,19 +61,104 @@ def canvas(width,height,theme):
         finally:fig.clear()
 
 def wash(ax,x,y,top,bottom,*,base=0,zorder=.2):
-    """Continuous tint in an arbitrary envelope. SVG uses vector linearGradient,
-    Agg receives the same sRGB ramp clipped to the same data coordinates."""
+    """Tint to a scalar baseline, or exactly between sampled upper and lower curves.
+    For ordered bands use matching x arrays. Split crossings before filling.
+    """
     from matplotlib.patches import Polygon
     import numpy as np
-    x,y=np.asarray(x),np.asarray(y)
-    pts=np.column_stack((np.r_[x[0],x,x[-1]],np.r_[base,y,base]))
+    x,y=np.asarray(x,float),np.asarray(y,float)
+    if x.ndim!=1 or x.size<2 or x.shape!=y.shape:
+        raise ValueError('Expected paired, one-dimensional samples')
+    lo=np.broadcast_to(np.asarray(base,float),x.shape)
+    if not all(np.isfinite(a).all() for a in (x,y,lo)):
+        raise ValueError('Split missing data into separate bands')
+    if np.ndim(base) and (np.any(lo>y) or np.any(np.diff(x)<=0)):
+        raise ValueError('Band requires increasing x and a lower boundary at or below y')
+    pts=np.column_stack((np.r_[x,x[::-1]],np.r_[y,lo[::-1]]))
+    extent=(x.min(),x.max(),min(y.min(),lo.min()),max(y.max(),lo.max()))
+    if extent[1]<=extent[0] or extent[3]<=extent[2]:
+        return None  # A zero-width/height region has no area.
     art=Polygon(pts,closed=True,facecolor=top,edgecolor='none',lw=0,zorder=zorder)
     art.set_gid('tone%d'%len(ax.figure._science_fills))
     ax.add_patch(art)
-    ax.figure._science_fills.append((art,top,bottom,(x.min(),x.max(),base,y.max())))
+    ax.figure._science_fills.append((art,top,bottom,extent))
     return art
 
+def journal_axes(ax,*,minor=(2,2),guides=(),ink='#2D3B48',size=11.6):
+    """Open frame for a slide-size linear plot. Call after setting the major ticks."""
+    from matplotlib.ticker import AutoMinorLocator
+    ax.grid(False,which='both')
+    for key,sp in ax.spines.items():
+        sp.set_visible(key in ('bottom','left'))
+        sp.set(color=ink,linewidth=.94,capstyle='butt',zorder=9)
+    ax.tick_params(which='both',direction='out',top=False,right=False,colors=ink)
+    ax.tick_params(which='major',width=.84,length=3.6,pad=3.6,labelsize=size)
+    ax.tick_params(which='minor',width=.54,length=2.0,color='#506272')
+    for axis,n in zip((ax.xaxis,ax.yaxis),minor):
+        if n and axis.get_scale()=='linear':
+            axis.set_minor_locator(AutoMinorLocator(n))
+        for tick in axis.get_ticklabels():
+            tick.set_fontfamily('Times New Roman')
+        axis.label.set_fontsize(size*1.29)
+        axis.labelpad=4.2
+    for y in guides:
+        ax.axhline(y,color='#E4EBF1',lw=.50,solid_capstyle='butt',zorder=.1)
+
+def stroke(ax,x,y,color,*,role='main',width=None,dashes=None,halo=0,zorder=4):
+    """Paper/screen pen hierarchy. Dash lengths are physical pt, independent of width."""
+    import matplotlib as mpl
+    pen,pattern={'main':(2.14,None),'compare':(1.92,(8.15,4.98)),
+                 'guide':(.67,(3.1,2.55))}[role]
+    pen=pen if width is None else width
+    pattern=pattern if dashes is None else dashes
+    if halo:
+        ax.plot(x,y,color='white',lw=pen+2*halo,solid_capstyle='round',zorder=zorder-.1)
+    with mpl.rc_context({'lines.scale_dashes':False}):
+        line,=ax.plot(x,y,color=color,lw=pen,ls=(0,pattern) if pattern else '-',
+                      solid_joinstyle='round',solid_capstyle='round',
+                      dash_joinstyle='round',dash_capstyle='butt' if role=='guide' else 'round',
+                      zorder=zorder)
+    return line
+
+def curve_tag(ax,point,knee,edge,text,color,tint,*,side='left',size=11.6,
+              marker='dot',pad=(5.6,3.3),bar=2.55):
+    """Data anchor + elbow + edge midpoint. Measure the tag in pt, not data units.
+    Finish setting axis limits first. Returns the patch for clearance checks.
+    """
+    from matplotlib.patches import FancyBboxPatch
+    from matplotlib.transforms import Affine2D
+    if side not in ('left','right') or marker not in ('dot','peak',None):
+        raise ValueError('Unknown tag side or marker')
+    fig=ax.figure
+    units=Affine2D().scale(1/72)+fig.dpi_scale_trans
+    ex,ey=units.inverted().transform(ax.transData.transform(edge))
+    t=ax.text(ex,ey,text,ha='center',va='center',fontsize=size,fontweight='bold',
+              linespacing=1.08,color=color,transform=units,zorder=7.6)
+    bb=t.get_window_extent(fig.canvas.get_renderer()).transformed(units.inverted())
+    w,h=bb.width+2*pad[0]+bar,bb.height+2*pad[1]
+    sign=1 if side=='left' else -1
+    t.set_position((ex+sign*(w+bar)/2,ey))
+    def patch(x,y,width,height,radius,fc,z):
+        obj=FancyBboxPatch((x,y),width,height,transform=units,facecolor=fc,edgecolor='none',
+             boxstyle='round,pad=0,rounding_size=%g'%radius,linewidth=0,zorder=z)
+        ax.add_patch(obj)
+        return obj
+    ax.plot(*zip(point,knee,edge),color=color,lw=.89,solid_capstyle='round',
+            solid_joinstyle='round',zorder=6.1)
+    tag=patch(ex if sign==1 else ex-w,ey-h/2,w,h,3.0,tint,7)
+    patch(ex if sign==1 else ex-bar,ey-h/2+1,bar,h-2,bar/2,color,7.2)
+    if marker=='peak':
+        for area,alpha in ((275,.078),(149,.135)):
+            ax.scatter(*point,s=area,c=color,alpha=alpha,edgecolors='none',zorder=6.2)
+    if marker:
+        ax.scatter(*point,s=64 if marker=='peak' else 36,c=color,edgecolors='white',
+                   linewidths=1.36 if marker=='peak' else 1.12,zorder=6.6)
+    return tag
+
+
+
 def _outline(raw,ramps):
+    from matplotlib.colors import to_hex,to_rgba
     root=E.fromstring(raw,E.XMLParser(no_network=True,resolve_entities=False,remove_comments=True))
     refs={e.get('id'):e for e in root.iter() if e.get('id')}
     for e in root.xpath('//*[local-name()="metadata" or local-name()="style"]'):
@@ -101,7 +186,9 @@ def _outline(raw,ramps):
         shape=node if node.tag==S+'path' else node.find('.//'+S+'path')
         gradient=E.SubElement(gr,S+'linearGradient',id='r'+key,x1='0%',y1='0%',x2='0%',y2='100%')
         for offset,value in [('0%',top),('100%',bottom)]:
-            E.SubElement(gradient,S+'stop',offset=offset,attrib={'stop-color':value})
+            stop=E.SubElement(gradient,S+'stop',offset=offset,attrib={'stop-color':to_hex(value)})
+            alpha=to_rgba(value)[3]
+            if alpha<1:stop.set('stop-opacity',format(alpha,'.6g'))
         shape.attrib.pop('style',None);shape.set('fill','url(#r'+key+')');shape.set('stroke','none')
     # Presentation attributes work on Office versions ignoring CSS style sheets.
     for el in root.iter():
@@ -228,6 +315,7 @@ def lock_in(theme,width=None,height=None,params=LockIn()):
             ax.plot([xstart,xend],[y,y],lw=width,color=color,ls=ls,clip_on=False)
         for ax,vertical in ((upper,r'脱涡频率  $f_{\mathrm{s}}$'),(lower,r'竖向振幅  $A$')):
             ax.set(xlim=(0,1),ylim=(0,1),xticks=[.2,.4,.6,.8],yticks=[.235,fn,.705,.94])
+            journal_axes(ax,minor=(0,0))
             ax.tick_params(axis='both',labelbottom=False,labelleft=False,pad=2)
             ax.spines['bottom'].set_zorder(7)
             ax.spines['left'].set_zorder(7)
@@ -243,7 +331,7 @@ def lock_in(theme,width=None,height=None,params=LockIn()):
                 transform=fig.transFigure,ls=(0,(3,2.45)),lw=.77,color=p['frame'] if z!=cr else '#8C929B',zorder=-.1))
         upper.axhline(fn,color='#899098',ls=(0,(3,2.7)),lw=.86,zorder=1.4)
         upper.plot(x,ref,lw=1.16,color='#707B88',ls=(0,(4,2.8)),zorder=2)
-        upper.plot(x,freq,color=main,lw=2.16,zorder=3)
+        stroke(upper,x,freq,main,zorder=3)
         upper.vlines(cr,0,fn,colors='#78828C',linestyles=(0,(3.25,2.5)),lw=.89)
         dot(upper,cr,fn,main,6.8)
         for z in (a,b):dot(upper,z,fn,main,5.2)
@@ -260,9 +348,9 @@ def lock_in(theme,width=None,height=None,params=LockIn()):
         wash(lower,x,low,p['area'],p['soft'],zorder=1)
         lower.axvline(cr,color='#8B939B',lw=.83,ls=(0,(3.25,2.5)),zorder=1.9)
         for z in (c,d):lower.vlines(z,0,.135,color=alt,lw=.8,ls=(0,(1.8,1)),zorder=2)
-        lower.plot(x,low,lw=2.14,color=main,zorder=3)
+        stroke(lower,x,low,main,zorder=3)
         mask=(x>=c)&(x<=d)
-        lower.plot(x[mask],high[mask],color=alt,lw=1.95,ls=(0,(3.5,2.05)),dash_capstyle='round',zorder=4)
+        stroke(lower,x[mask],high[mask],alt,role='compare',zorder=4)
         for y,ink,fill,title,loc in [
             (low,main,p['soft'],r'低 $\mathrm{Sc}$',(.184,.833)),
             (high,alt,p['warm'],r'高 $\mathrm{Sc}$',(.841,.37))]:
