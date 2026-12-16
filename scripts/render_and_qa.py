@@ -3,6 +3,7 @@ Requires Windows, PowerPoint, pywin32, lxml and Pillow. Run on saved files, not 
 """
 import argparse
 import json
+import re
 from itertools import combinations
 from pathlib import Path
 from zipfile import ZipFile
@@ -195,12 +196,52 @@ def check_guides(root,counts,flags,strict=False):
         for ident,label in pics.items():
             if ident not in guided:flags.append(label+' 外文原图缺少原生导览，请核对图组共享的标注。')
 
+def check_body_style(root,theme,counts,findings):
+    """Inspect DrawingML in authored body objects. Preserve template labels and figure colours."""
+    counts.update(native_heads=0,reference_rows=0)
+    for sh in root.iter(q('p:sp')):
+        name=sh[0][0].get('name','')
+        if name.startswith('mark.领题'):
+            findings.append('独立竖条领题，改用段落原生项目符号')
+        if not name.startswith('text.'):continue
+        text=''.join(t.text or '' for t in sh.iter(q('a:t'))).strip()
+        box=geometry(sh)
+        if name in ('text.分题','text.二级导览','text.汇报点'):
+            for pp in sh.findall('p:txBody/a:p/a:pPr',NS):
+                mark=pp.find('a:buChar',NS)
+                symbol=mark.get('char','') if mark is not None else ''
+                if symbol in ('□','▫','◻','▢') or (name!='text.汇报点' and symbol not in ('●','■','◆')):
+                    findings.append(name+' 请用随段落移动的实心标记')
+                elif symbol and name!='text.汇报点':
+                    counts['native_heads']+=1
+        if name in ('text.参考文献','text.出处','text.文献'):
+            counts['reference_rows']+=1
+            if not re.match(r'^\[[1-9]\d*\]\s+',text) or re.search('文献依据|资料来源|原图|待补充|待核定',text):
+                findings.append(name+' 应以 [序号] 起排，只保留文献信息')
+            for pr in sh.findall('p:txBody/a:p/a:r/a:rPr', NS):
+                required=(('a:latin','typeface',('Times New Roman',)),('a:ea','typeface',('微软雅黑',)),
+                          ('a:solidFill/a:srgbClr','val',('111111','000000')))
+                if any(pr.find(path,NS) is None or pr.find(path,NS).get(attr) not in values
+                       for path,attr,values in required):
+                    findings.append(name+' 请核对黑色、微软雅黑和 Times New Roman')
+                    break
+            if box and (box[0]+box[2]>922 or box[1]+box[3]>540):
+                findings.append(name+' 未避开页码或底边')
+        elif box and box[1]>=460 and re.search(r'^(?:适用边界|资料来源|文献依据|原图|式[（(]\d+)|[\[【]待(?:核|填|补)',text):
+            findings.append(name+' 页脚补充说明请放入演讲者备注')
+        if theme=='blue':
+            for c in sh.findall('p:txBody/a:p/a:r/a:rPr/a:solidFill/a:srgbClr', NS):
+                if c.get('val','').upper() in ('B64D28','B13924','A63825','A45012'):
+                    findings.append(name+' 正文强调改用正红')
+                    break
+
 def scan_slide(slide, role, theme, canvas, root=None, paper=False):
     findings, boxes, todo = [], [], []
     counts = dict.fromkeys(('table','picture','connector','text','chart','route','bound'),0)
     if root is not None:
         _native(root, counts, findings)
         check_guides(root,counts,findings,paper)
+        if role in ("body","gallery"):check_body_style(root,theme,counts,findings)
     counts['full_footer']=0
     mask=None
     for sh,display in _leaves(slide.Shapes):

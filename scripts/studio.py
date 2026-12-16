@@ -8,7 +8,7 @@ def palette(theme, **overrides):
     colors = dict(ink='182638', body='263746', muted='536477', rule='BECFE0',
                   blue='105585', royal='285EAF', teal='08766C', amber='A36518', rust='BD452E',
                   violet='665192', focus='C32726', paper='FFFFFF')
-    colors.update(dict(title='073E82',brand='154F96', folio='536880', summary='105585', wash='EDF4FC', hair='C4D6EC', tab='D8E6F7')
+    colors.update(dict(title='073E82',brand='154F96',focus='C00000', folio='536880', summary='105585', wash='EDF4FC', hair='C4D6EC', tab='D8E6F7')
                   if theme=='blue' else dict(title='A4272B',brand='A4272B',folio='81605D',summary='512C2C',wash='FDF0EE',hair='E6C3BF',tab='F0D8D6'))
     colors.update(overrides)
     return colors
@@ -114,7 +114,7 @@ class Components:
         return node
 
     def label(self,text,rect,size=16,ink=None,*,bold=False,align='l',name='文字',face='微软雅黑',
-              mark=None,ital=False,spacing=100,bullet=None,indent=19,latin='Times New Roman'):
+              mark=None,ital=False,spacing=100,bullet=None,indent=19,latin='Times New Roman',bullet_pct=85):
         """**span** marks local focus; bullet=(symbol,color,face) sets a hanging native marker."""
         n=self.box(rect,text=text,size=size,ink=ink,bold=bold,align=align,name='text.'+name,
                    spacing=spacing,face=face)
@@ -135,7 +135,7 @@ class Components:
                 if default is not None: pp.remove(default)
                 pp.remove(pp.find(q('a:buNone')))
                 put(put(pp,'a:buClr'),'a:srgbClr',val=col)
-                put(pp,'a:buSzPct',val='85000')
+                put(pp,'a:buSzPct',val=round(bullet_pct*1000))
                 put(pp,'a:buFont',typeface=font)
                 put(pp,'a:buChar',char=sym)
                 if default is not None: pp.append(default)
@@ -147,16 +147,58 @@ class Components:
         shape=self.label(' ',rect,size,ink,spacing=spacing,**kw)
         return set_symbols(shape,text,size,ink,spacing)
 
-    def report_point(self,text,rect,*,symbol='▸',color=None,marker_font='Segoe UI Symbol',**kwargs):
+    def report_point(self,text,rect,*,symbol='■',color=None,marker_font='Segoe UI Symbol',
+                     name='汇报点',**kwargs):
+        """Keep the marker on the paragraph, including for legacy hollow-square calls."""
+        if symbol in ('□','▫','◻','▢'): symbol='◆'
         return self.label(text,rect,bullet=(symbol,color or self.colors['brand'],marker_font),
-                          name='汇报点',**kwargs)
+                          name=name,**kwargs)
 
-    def heading(self,text,rect,*,color=None,size=17,bar=True,ink=None):
-        x,y,w,h=rect
-        if bar:
-            self.box((x,y+(h-size)/2+1,3,size),color or self.colors['brand'],name='mark.领题')
-        return self.label(text,(x+(10 if bar else 0),y,w-(10 if bar else 0),h),
-                          size,ink or self.colors['ink'],bold=True,name='分题')
+    def heading(self,text,rect,*,color=None,size=17,bar=True,ink=None,symbol='●',
+                indent=None,bullet_pct=72):
+        """One movable shape. Legacy bar=False selects plain text, never a separate bar."""
+        tint=self.colors['focus'] if self.deck.theme=='blue' else self.colors['brand']
+        style=dict(size=size,ink=ink or self.colors['brand'],bold=True,name='分题')
+        if not bar:
+            return self.label(text,rect,**dict(style,name='无标分题'))
+        return self.report_point(text,rect,symbol=symbol,color=color or tint,
+                                 indent=size*.93 if indent is None else indent,
+                                 bullet_pct=bullet_pct,**style)
+
+    def guide(self,text,rect,*,symbol='◆',color=None,size=17.5,ink=None,indent=None,
+              mark=None,bullet_pct=80):
+        """Second-level lead with a theme marker and independently coloured emphasis."""
+        return self.report_point(text,rect,symbol=symbol,color=color,name='二级导览',
+                                 size=size,ink=ink or self.colors['ink'],bold=True,
+                                 indent=size*1.14 if indent is None else indent,
+                                 mark=mark,bullet_pct=bullet_pct)
+
+    def add_note(self,text):
+        """Append to the actual Notes body, preserving existing speaker notes and sources."""
+        text=text.strip()
+        if text:
+            self.note='\n\n'.join(t for t in (self.note,text) if t)
+
+    def references(self,entries,*,start=1,left=33,right=43,bottom=10,size=11,inline=False):
+        """Number once, align short citations with the folio, stack longer entries upward."""
+        if isinstance(entries,str): entries=[entries]
+        rows=[]
+        for raw in entries:
+            clean=re.sub(r'^(?:\[\d+\]\s*|(?:参考文献|文献依据|资料来源|图源|原图)[\s:：]*)+',
+                         '',raw.strip())
+            if not clean or '\n' in clean or '\r' in clean:
+                raise ValueError('Supply one non-empty citation per entry')
+            rows.append(f'[{start+len(rows)}] {clean}')
+        if not rows:return []
+        if start<1 or bottom<0 or right<38 or not 9<=size<=12:
+            raise ValueError('Check reference number, 9–12 pt size and page-number clearance')
+        if inline: rows=['\u3000\u3000'.join(rows)]
+        pitch=size*1.56
+        x,y,w,h=self.safe
+        rects=[(x+left,y+h-bottom-pitch*(len(rows)-i),w-left-right,pitch)
+               for i in range(len(rows))]
+        return [self.label(t,box,size,'111111',name='参考文献',face='微软雅黑',
+                           latin='Times New Roman') for t,box in zip(rows,rects)]
 
     def panel(self,rect,*,title=None,edge=None,fill='FFFFFF',dash=False,radius=6,
               band=None,head_h=29,ink=None,size=16,stroke=.85,align='ctr',name='模块'):
@@ -282,7 +324,7 @@ class Components:
                 self.box((x,y+h-2,w,2),active_ink or self.colors['brand'],name='mark.当前阶段')
         return out
 
-    def finding(self,text,rect,*,fill=None,edge=None,ink=None,mark=None,size=17,bar=True,align='ctr'):
+    def finding(self,text,rect,*,fill=None,edge=None,ink=None,mark=None,size=17,bar=False,align='ctr'):
         x,y,w,h=rect
         self.box(rect,fill or self.colors['wash'],edge,name='panel.结论带')
         if bar:

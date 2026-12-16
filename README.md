@@ -27,6 +27,12 @@
 
 </details>
 
+## 在 PowerPoint 里继续改稿
+
+- **移动小标题**　蓝版用红色圆点引出分题，蓝色菱形引出导览句，重点词用正红。符号属于文字段落，拖动文本框或换行时会跟随文字。
+- **核对出处**　短引按 `[1]`、`[2]` 编号，靠底排成黑色小字，给右下页码留出空位。
+- **准备口头说明**　试验条件、适用范围、公式口径和待补材料写入演讲者备注。图表中的单位和“机理示意”等必要标识仍保留在画面上。
+
 ## 一句话试用
 
 | 手头的材料 | 直接发给 Codex |
@@ -83,7 +89,7 @@ python -B scripts/render_and_qa.py example-blue.pptx review-blue --theme blue --
 python -B scripts/render_and_qa.py example-red.pptx review-red --theme red --width 1920 --overview
 ```
 
-查看输出目录中的 `overview.png`、逐页 PNG 和 `qa.json`。局部修改时加 `--pages 3 5`，只重绘指定页。自动检查会提示部分越界、标点和图像比例问题，图文对应、公式可读性和数据含义仍需看实际放映画面。
+查看输出目录中的 `overview.png`、逐页 PNG 和 `qa.json`。局部修改时加 `--pages 3 5`，只重绘指定页。自动检查会提示部分越界、标点和图像比例问题，也会检查本项目生成的分题符号、文献字体与页脚位置。图文对应、公式可读性和数据含义仍需看实际放映画面。
 
 - **排版环境**　建议准备微软雅黑、Times New Roman、黑体、楷体及华文新魏。STIX 随 Matplotlib 提供。仓库不分发字体。
 - **数学排版**　用 `python -B scripts/latex_math.py --probe` 检查本地后端。示例可用 Matplotlib MathText，另支持 MathJax 和 TeX。TeX 路线需 PyMuPDF、TeX 发行版与数学字体包。

@@ -160,18 +160,17 @@ def status(s,blue):
     s.panel((m,y,960-2*m,466-y),edge=s.colors['hair'],radius=11,name='研究现状')
     s.tab('栓钉连接的剪力与滑移关系',(m+14,y-16,310,31),badge='1.1',size=18)
     s.report_point('推出试验给出了连接件的**抗剪承载力和荷载–滑移关系**，循环试验进一步揭示了刚度退化和耗能变化 [1–2]。',
-                   (m+19,y+20,894-2*m,24),size=15.2,symbol='▶')
+                   (m+19,y+20,894-2*m,24),size=15.2,symbol='◆')
     s.report_point('将试件规律用于组合梁分析，还要检验**卸载路径**能否反映钢梁与混凝土板之间的相对滑移 [3]。',
-                   (m+19,y+49,894-2*m,24),size=15.2,symbol='▶')
+                   (m+19,y+49,894-2*m,24),size=15.2,symbol='◆')
     top=y+86
     cells=partition((m+15,top,930-2*m,420-top),[.95,1.28,1] if blue else [.94,1.18,1],14)
-    for j,((x,yy,w,h),head,cap,tail,c) in enumerate(zip(cells,
+    for j,((x,yy,w,h),head,cap,tail) in enumerate(zip(cells,
         ['静力推出试验','循环加载试验','组合结构分析'],
         ['归一化荷载–滑移曲线示意','不同滑移幅下的滞回环示意','梁板相对滑移示意'],
-        ['按峰值剪力与对应滑移归一化','从卸载支和环面积读取循环特征','两侧纵向位移之差为界面滑移'],
-        [BLU,TEAL,'72529D'] if blue else [s.colors['brand']]*3)):
+        ['按峰值剪力与对应滑移归一化','从卸载支和环面积读取循环特征','两侧纵向位移之差为界面滑移'])):
         s.panel((x,yy,w,h),edge='A6B9CE',fill='FBFCFE',dash=True,radius=0,name=head)
-        s.heading(head,(x+12,yy+6,w-24,24),color=c,size=15.5,ink=INK if blue else '372B2A')
+        s.heading(head,(x+12,yy+6,w-24,24),size=15.5,ink=INK if blue else '372B2A')
         rect=(x+8,yy+31,w-16,h-89)
         if j==1:loop_figure(s,rect)
         else:response_plot(s,rect,'peak' if j==0 else 'slip')
@@ -179,12 +178,11 @@ def status(s,blue):
         s.label(tail,(x+3,420-29,w-6,22),13.2,GRAY if blue else '534E4D',align='ctr',name='方法注解')
     s.label('仅凭**峰值和骨架线**，难以判定循环卸载后的残余滑移与单圈耗能。',
             (m+10,425,940-2*m,32),17,BLU if blue else s.colors['summary'],bold=True,align='ctr',name='科学问题')
-    for i,text in enumerate(SOURCES):
-        s.label('['+str(i+1)+']  '+text,(m+1,474+i*17,953-m*2,16),10.3,'495B6C',name='文献')
+    s.references(SOURCES,left=m+1,size=10.3)
 
 def roadmap(s,blue):
     g=s.route(width=1.3,flow='455A70' if blue else '615757')
-    s.heading('相同峰值下，检验卸载路径对残余滑移和耗能的影响',
+    s.guide('相同峰值下，检验卸载路径对残余滑移和耗能的影响',
               (31 if blue else 40,85 if blue else 91,639,32),size=18,ink=s.colors['brand'])
     for x,c,label,dash in [(698,g.flow,'主流程',False),(803,g.feedback,'标定反馈',True)]:
         s.line((x,105),(x+32,105),arrow=True,ink=c,width=1.45,dash=dash)
@@ -279,7 +277,7 @@ def theory(s,blue):
         s.report_point(sub,(b+7,y-26,w-3,24),size=15.5,symbol='■',color=c)
         s.equation(formula,(b+12,y-3,w-19,h),j+1,body_size=15.5)
         if j<2:s.line((b+8,y+h+2),(b+w-3,y+h+2),ink='D4E1EB',width=.8)
-    s.label('式（3）中，向量上、下两行分别为钢侧和混凝土侧位移增量。',(b+7,446,w-8,30),12.5,GRAY if blue else '544B48',name='符号说明')
+    s.add_note('式（3）中，向量上、下两行分别为钢侧和混凝土侧位移增量。')
     s.finding('割线刚度描述整圈的变形特征，切线刚度描述**当前加载点**的增量关系。',
               (31,483,898,40),size=16.5)
 
@@ -297,7 +295,7 @@ def figures(s,blue):
                 (32,84 if blue else 90,896,32),weights=[1,1,1.2,1],size=15.5)
     s.heading('滑移幅 3 mm，取第 8 圈对照',(left+3,131,w,26),size=16.5)
     legend(s,left+58,180,129)
-    s.heading('虚线框局部放大  ·  卸载过零点',(right+4,131,377,26),size=16.2,color='6C7EA8')
+    s.heading('虚线框局部放大  ·  卸载过零点',(right+4,131,377,26),size=16.2)
     full=[]
     zoom=[]
     metrics=[]
@@ -365,10 +363,10 @@ def conclusions(s,blue):
         c0=s.colors['brand']
         s.box((u,y+2,27,26),c0,text=str(j+1),ink='FFFFFF',size=16,bold=True,radius=2,name='tag.分项')
         s.label(title,(u+39,y,365,30),18,c0,bold=True,name='结论分题')
-        s.label(body,(u+2,y+30,413,62),15.5,INK if blue else '312E2D',mark=(c0 if j!=1 else ('A45012' if blue else '9F5115')),spacing=122,name='结论说明')
+        s.label(body,(u+2,y+30,413,62),15.5,INK if blue else '312E2D',mark=None if blue else (c0 if j!=1 else '9F5115'),spacing=122,name='结论说明')
         if j<2:s.line((u,y+99),(u+413,y+99),ink='BECCDA',width=.8,dash=True)
     s.finding('判别循环传力特性，应同时比较**反转点、卸载过零点和闭合环面积**。',
-              (32,473,896,44),size=17,mark=s.colors['brand'])
+              (32,473,896,44),size=17,mark=None if blue else s.colors['brand'])
 
 def build(theme,out):
     blue=theme=='blue'

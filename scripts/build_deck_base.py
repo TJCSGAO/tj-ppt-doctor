@@ -203,7 +203,7 @@ class Slide(Components):
             add(line, 'a:noFill')
         if text:
             write_text(add(obj, 'p:txBody'), text, size, ink, bold, align,
-                       accent=self.accent, margin=margin, spacing=spacing, field=field)
+                       accent=self.colors['focus'], margin=margin, spacing=spacing, field=field)
         return obj
 
     def check(self, rect):
@@ -293,7 +293,7 @@ class Slide(Components):
                 tc = add(tr,'a:tc')
                 justification = align[j] if i and align else 'ctr'
                 write_text(add(tc, 'a:txBody'), str(val), size, INK, i == 0, justification,
-                           accent=self.accent, spacing=102)
+                           accent=self.colors['focus'], spacing=102)
                 pr = add(tc, 'a:tcPr', marL=em(7), marR=em(7), marT=0, marB=0, anchor='ctr')
                 for side in 'LRTB':
                     edge = (side=='T' and i==0) or (side=='B' and i==len(rows)-1)
